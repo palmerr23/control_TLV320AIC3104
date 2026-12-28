@@ -99,7 +99,25 @@ begin( ) may be called with no arguments if the standard reset pin (22) is used.
 
 Called without arguments, enable( ) configures all attached CODEC control registers.
 
-enable(codec) may be useful when debugging hardware.
+enable(codec) may be useful when debugging hardware. It is called by begin( ) for normal operation.
+
+### ADCpower(bool state)
+### ADCpower(bool state, int8_t channel, int8_t codec)
+
+Called without arguments, enableADC( ) sets the default ADC power state. This must be completed before begin( ) is called.
+
+When called after enable( ), all CODECS (codec = -1) or a single CODEC may be affected.
+
+Not required for normal operation: default is all ADCs enabled.
+
+### DACpower(bool state)
+### DACpower(bool state, int8_t channel, int8_t codec)
+
+Called without arguments, enableADC( ) sets the default DAC power state. This must be completed before begin( ) is called.
+
+When called after enable( ), all CODECS (codec = -1) or a single CODEC or channel may be affected.
+
+Not required for normal operation: default is all DACs enabled.
 
 ## ADC
 ### inputMode(inputModes mode, int8_t channel, int8_t codec)
@@ -181,6 +199,8 @@ See TLV320AIC3104 datasheet: registers 26-29 for settings.
 Enable or disable AGC without changing other AGC settings.
 	
 ## DAC
+
+
 ### volume(float value, int8_t channel, int8_t codec)
 Sets the volume of an output channel. The range is 0.0 .. 1.0 
  
@@ -306,5 +326,12 @@ CPU load for the basic TDM transfers is low.
 
 * 16 channels = 1.1%
 
+## Power consumption
 
+A T4 running minimal processing consumes approximately 235mA with a single 8x8 board and all functions enabled under no DAC load.
 
+5 mA is saved per channel per DAC when that function is powered down. 40 mA is saved per board when all eight DACs are powered down.
+
+~2 mA is saved per channel per ADC when that function is powered down. 15 mA is saved per board when all eight ADCs are powered down.
+
+Further details are available in the hardware repo.

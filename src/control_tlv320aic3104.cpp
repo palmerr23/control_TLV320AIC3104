@@ -120,8 +120,9 @@ bool AudioControlTLV320AIC3104::enableCodec(int8_t codec)
 	//	and power up the ADC
 	//  then unmute the PGAs 
 	uint8_t padVal = (_padOn) ? (0x3 <<3) : 0; // set PAD to -4.5dB (raises mAx input level to 2.9V p-p before distortion
-	writeRegister(19, (_inputMode << 7) + 4 + padVal, codec);	// Reg 19 (0x13): ADC Left power On; LIN1/2 to PGA, soft step on, 0dB, differential mode
-	writeRegister(22, (_inputMode << 7) + 4 + padVal, codec);	// Reg 22 (0x16): ADC right power; LIN2 to PGA, soft step on, 0dB, differential mode
+	uint8_t powerOn = (_adcDefault)? 0x04 : 0;
+	writeRegister(19, (_inputMode << 7) + powerOn + padVal, codec);	// Reg 19 (0x13): ADC Left power On; LIN1/2 to PGA, soft step on, 0dB, differential mode
+	writeRegister(22, (_inputMode << 7) + powerOn + padVal, codec);	// Reg 22 (0x16): ADC right power; LIN2 to PGA, soft step on, 0dB, differential mode
 
 	writeRegister(15, _gainStep, codec);	// Reg 15: ADC PGA R to default, un-muted
 	writeRegister(16, _gainStep, codec);	// Reg 16: ADC PGA L to default, un-muted
@@ -142,7 +143,8 @@ bool AudioControlTLV320AIC3104::enableCodec(int8_t codec)
 		// then power up and unmute the  HP (differential) and Line outputs 
 	writeRegister(14, 0xC0, codec);			// Reg 14: Headset/Button Press Detection B (Fully differential AC-coupled drivers)
 	writeRegister(109, _dacPower, codec);	// Reg 109: DAC Quiescent Current Adjustment, default 50% increase
-	writeRegister(37, 0xC0, codec);			// Reg 37 (0x25): DAC power/driver register: DAC power on (left and right)
+	powerOn = (_dacDefault)? 0xC0 : 0;
+	writeRegister(37, powerOn, codec);			// Reg 37 (0x25): DAC power/driver register: DAC power on (left and right)
 																			// HPLCOM = -HPLOUT 
 	writeRegister(38, 0x02, codec);			// R38: HPRCOM = -HPROUT is default
 																			// turn on short circuit protection (current limit option)
@@ -170,6 +172,94 @@ bool AudioControlTLV320AIC3104::enableCodec(int8_t codec)
 	writeRegister(86, 0x09, codec);			// Reg 86 (0x56): LEFT_LOP/M Output Level Control Register: un-mute
 	writeRegister(93, 0x09, codec);			// Reg 93 (0x5d): RIGHT_LOP/M Output Level Control Register
 //	_verbose && fprintf(stderr, "Done enable(%i). R10 = 0x%02X\n\n", codec, readRegister(10, codec));
+	return true;
+}
+
+// set DAC power default. Use before enable()
+bool AudioControlTLV320AIC3104::DACpower(bool state)  
+{
+	_dacDefault = state;
+	return true;
+}
+
+// change DAC power enable default for individual CODEC or channel
+bool AudioControlTLV320AIC3104::DACpower(bool state, int8_t channel, int8_t codec) 
+{
+	if (!_isRunning) // if issued before enable() this just sets the default input mode 
+		return false;
+	uint8_t start, end, xmode;
+	
+	if(codec < 0)
+	{
+		start = 0;
+		end = _codecs;
+	}
+	else
+	{
+		start= codec;
+		end = codec+1;
+	}
+
+	for(int i = start; i < end; i++)
+	{
+		if(channel < 0 || !channel)
+		{
+			xmode = readRegister(37, i);
+			xmode = (state)? bitSet(xmode, 7) :bitClear(xmode, 7);
+			writeRegister(37, xmode, i);
+		}
+			
+		if(channel)
+		{
+			xmode = readRegister(37, i);
+			xmode = (state)? bitSet(xmode, 6) :bitClear(xmode, 6);
+			writeRegister(37, xmode, i);
+		}
+	}
+	return true;
+}
+
+// set ADC power default. Use before enable()
+bool AudioControlTLV320AIC3104::ADCpower(bool state) 
+{
+	_adcDefault = state;
+	return true;
+}
+
+// change ADC power enable for individual CODEC or channel
+bool AudioControlTLV320AIC3104::ADCpower(bool state, int8_t channel, int8_t codec) 
+{
+	if (!_isRunning) // if issued before enable() this just sets the default input mode 
+		return false;
+	uint8_t start, end, xmode;
+
+	if(codec < 0)
+	{
+		start = 0;
+		end = _codecs;
+	}
+	else
+	{
+		start= codec;
+		end = codec+1;
+	}
+
+	for(int i = start; i < end; i++)
+	{
+		if(channel < 0 || !channel)
+		{
+			xmode = readRegister(19, i);
+			xmode = (state)? bitSet(xmode, 2) :bitClear(xmode, 2);
+			writeRegister(19, xmode, i);
+		}
+			
+		if(channel)
+		{
+			xmode = readRegister(22, i);
+			xmode = (state)? bitSet(xmode, 2) :bitClear(xmode, 2);
+			writeRegister(22, xmode, i);
+		}
+	}
 	return true;
 }
 

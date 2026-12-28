@@ -45,11 +45,16 @@
  * Added channelNumbers enum
  * Updated examples to use AIC_ALL_CODECS and CH_BOTH
  
- * Version 1.5
+ * Version 1.5 Nov 2026
  * Minor changes to comments re multiple codec and channel function arguments
  * HP output short circuit current limit protection is enabled
  * AGC example includes both Limit + Gate and Hi-Lo AGC options
  * pad() implemented
+ *
+ * Version 1.6 January 2027
+ * enableDAC() and enableADC() added to save power on unused functions. 2-5mA per function per CODEC. 
+ * Example added.
+ * 8x8_Basic example fixed to correctly 
  */
 
 #ifndef _TLV320AIC3104_H
@@ -208,6 +213,8 @@ public:
 	bool volume(float vol, int8_t channel, int8_t codec) ;			// volume 0.0 to 1.0 (log scale)
 	bool volume(float vol) { return volume(vol, -1, -1); } // AudioControl.h
 	bool enableLineOut(bool enable, int8_t codec = -1); 
+	bool DACpower(bool state = true);  // set DAC power default. Use before enable()
+	bool DACpower(bool state, int8_t channel, int8_t codec); // change DAC power enable default for individual CODEC or channel
 	
 	// DAC output effects filters - as per Audio Library BiQuad
 	void setHighpass(int stage, float frequency, float q = 0.7071, int8_t channel = -1, int8_t codec = -1);
@@ -231,6 +238,8 @@ public:
 	bool inputMode(inputModes mode, int8_t codec = -1); // both channels. 0 = single ended; 1 = differential	
 	// channel = 0 -> left; channel == 1 -> right; channel > 1 -> both
 	bool inputMode(inputModes mode, int8_t channel, int8_t codec); // 0 = single ended; 1 = differential	
+	bool ADCpower(bool state = true); // set ADC power default. Use before enable()
+	bool ADCpower(bool state, int8_t channel, int8_t codec); // change ADC power enable for individual CODEC or channel
 	
 /* PGA gain (input level) can be controlled directly, or by using inputSelect for LINE/MIC 
  * gainVal is in dB 
@@ -287,12 +296,14 @@ private:
 	uint8_t _i2sMode = AICMODE_I2S;
 	uint32_t _sampleRate = 44100;	
 	uint32_t _baseRate = 44100;
-	bool _dualRate = false; // true is untested
+	bool _adcDefault = true; // enable by default
+	bool _dacDefault = true; // enable by default
+	bool _dualRate = false;  // true is untested
 	int _sampleLength = 16;			// only 16 and 32 bits tested
 	bool _usingMCLK = true;
 	dacPwr _dacPower = DAC_DEF;	
-	uint8_t _hpfDefault = AIC_HPF_DISABLE; // disabled
-	uint8_t _effDefault = AIC_HPF_DISABLE; // disabled
+	uint8_t _hpfDefault = AIC_HPF_DISABLE; // disabled by default
+	uint8_t _effDefault = AIC_HPF_DISABLE; // disabled by default
 	int _lastCodec = -1; 	// used by muxDecode (force change on first use)
 	int _lastBoard = -1;
 	int8_t _codecs = 1; // default to single CODEC mode	

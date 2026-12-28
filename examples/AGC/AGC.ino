@@ -3,10 +3,14 @@
  * Single board AGC operation. Compressor and noise gate example.
  * Burst on Channel 0 - loopback to input 0
  * AGC on Input 0 patched to output 1
+ * Two tests
+ *  0: Limit with noise gate
+ *  1: Compression and expansion AGC
  * Uses TDMA Revised library
  * Board USB Type must include AUDIO and SERIAL if USB audio is employed
  */
 
+int test = 1; // 0 = Limit and gate; 1 = AGC with gain boost
 #include "output_tdmA.h"
 #include "input_tdmA.h"
 #include <Audio.h>
@@ -30,8 +34,15 @@ int muxesFound = 0;
 float low, high;
 void setup() 
 {
-  high = 0.9;
-  low = 0.01; // -40dB
+  high = 0.95;
+  if(test == 0)
+   low = 0.01; // -40dB, AGC, noise gate, no boost
+  else
+    low = 0.1; // - 20 dB, AGC, boost at low amplitude, noise gate off
+
+  //  low (0.01)
+  //  low (0.1) AGC, no gating
+
   AudioMemory(AUDIO_BLOCKS);
   Serial.begin(115200);
   delay(1000); 
@@ -57,22 +68,29 @@ void setup()
   // After enable() DAC and ADC are muted. Codecs to change need to be explicitly specified.
   aic.volume(high, CH_BOTH, testCodec);  // muted on startup
   aic.inputLevel(0, CH_BOTH, testCodec); // level in dB: 0 = line level, ~-50 = mic level
-
+/*
   // Compressor
-  // Target level: -10dB, Attack: 8mS, Decay: 400mS, Max gain: 0dB, Hysteresis: 1dB, Noise threshold: -30dB, Clip step: Off
-  aic.AGC(AGCT10, AGCA8, AGCD400, 0, AGCH1, -30, false, CH_BOTH, AIC_ALL_CODECS);
-
-  sine1.frequency(500);
+  if(test == 0)
+    // Target level: -10dB, Attack: 8mS, Decay: 500mS, Max gain: 0dB, Hysteresis: 1dB, Noise threshold: -30dB, Clip step: Off
+    aic.AGC(AGCT10, AGCA8, AGCD500, 0, AGCH1, -30, false, CH_BOTH, AIC_ALL_CODECS);
+  else
+  
+    // Target level: -5dB, Attack: 8mS, Decay: 400mS, Max gain: 6dB, Hysteresis: 3dB, Noise threshold: 0 (off), Clip step: On
+    // High Max gain values can cause distortion and AGC hunting at short attack times 
+    aic.AGC(AGCT5_5, AGCA8, AGCD400, 6.0, AGCH3, 0, true, CH_BOTH, AIC_ALL_CODECS);
+  */
+  aic.adcHPF(10, CH_BOTH, AIC_ALL_CODECS); // input high pass filter corrects DC offset change on AGC operation
+  sine1.frequency(200);
   sine1.amplitude(high);
 
-  delay(100);
+  delay(10);
   Serial.println("Done setup");
 }
 
 uint32_t vTimer, bTimer;
 bool burst;
-#define REPORT_EVERY 5000
-#define BURST_TIME 400 
+#define REPORT_EVERY 12000
+#define BURST_TIME 100 
 
 void loop() 
 {
